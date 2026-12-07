@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPS probe device</title><link rel="stylesheet" href="/style.css"></head><body>
+<div class="hz"></div>
+<header><div class="board">GPS probe device<small>Share anonymous speed with the junction</small></div></header>
+<div class="hz" style="height:5px"></div>
+<main style="max-width:620px">
+ <div class="card"><h2>How this works</h2>
+  <p>Many phones like this one can help the signal "see" traffic. This page sends only your <b>speed</b> and which of the four roads you are on.
+  Your exact position is used once by the server to pick the road and is then discarded; your device id is scrambled (hashed) and never shown.</p>
+  <p class="note">Sharing works only while this page is open. Stop any time with the button below.</p></div>
+ <div class="card" style="margin-top:14px"><h2>Share my speed</h2>
+  <div class="row"><button class="btn go" id="go">Start sharing</button></div>
+  <label class="f" style="margin-top:8px">Road (optional, for indoor demos)<select id="manual"><option value="">Automatic - decide from my GPS position</option><option value="N">I am on the NORTH road</option><option value="E">I am on the EAST road</option><option value="S">I am on the SOUTH road</option><option value="W">I am on the WEST road</option></select></label>
+  <div class="note">Manual road: your real GPS speed is still used, only the road is chosen by you. Use it when you cannot stand at the real junction.</div>
+  <div class="expl" id="msg" style="margin-top:10px">Not sharing.</div></div>
+</main>
+<script>
+const $ = id => document.getElementById(id); let watch = null, last = null, lastSend = 0, sent = 0, id = null;
+const dev = () => id || (id = 'phone-' + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now()));
+const dist = (a, b) => { const r = Math.PI / 180; return 6371000 * Math.hypot((b.latitude - a.latitude) * r, (b.longitude - a.longitude) * r * Math.cos(a.latitude * r)); };
+const say = (h, bad) => { $('msg').innerHTML = h; $('msg').style.borderColor = bad ? '#e5383b' : ''; };
+function stop(m) { if (watch !== null) navigator.geolocation.clearWatch(watch); watch = null; last = null; $('go').textContent = 'Start sharing'; say(m || 'Not sharing.'); }
+$('go').onclick = () => {
+  if (watch !== null) return stop('Stopped. Nothing is being sent.');
+  if (!navigator.geolocation) return say('This browser has no location support.', true);
+  if (!window.isSecureContext) return say('Location needs HTTPS (or http://localhost). Ask the organiser for the https:// address of this server.', true);
+  say('Waiting for the permission prompt...'); $('go').textContent = 'Stop sharing';
+  watch = navigator.geolocation.watchPosition(async p => {
+    const c = p.coords, now = Date.now(); let v = c.speed;
+    if ((v == null || isNaN(v)) && last && now - last.t > 500) v = dist(last.c, c) / ((now - last.t) / 1000);
+    last = { c: { latitude: c.latitude, longitude: c.longitude }, t: now };
+    if (v == null || isNaN(v)) return say('<span class="ok">GPS connected.</span> Measuring speed...');
+    if (now - lastSend < 1000) return; lastSend = now;
+    const b = new URLSearchParams({ device: dev(), lat: c.latitude, lng: c.longitude, speed: Math.max(0, v) }); if (c.heading != null && !isNaN(c.heading)) b.set('heading', c.heading); if ($('manual').value) b.set('approach', $('manual').value);
+    try { const j = await (await fetch('/api/detect/gps/report', { method: 'POST', body: b })).json(); sent++;
+      const t = { counted: 'counted - thank you', 'outside-radius': 'you are outside the junction area', 'moving-away': 'you are driving away from the junction', 'junction-center-not-set': 'the operator has not set the junction position yet', invalid: 'reading rejected' };
+      say('<span class="ok">Sharing.</span> Speed ' + (v * 3.6).toFixed(0) + ' km/h &middot; reports sent ' + sent + ' &middot; ' + (t[j.result] || j.result));
+    } catch (e) { say('Cannot reach the server.', true); }
+  }, e => stop(e.code === 1 ? 'Location permission denied. Allow it in the browser settings and press Start again.' : 'Location error: ' + e.message), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+};
+</script></body></html>

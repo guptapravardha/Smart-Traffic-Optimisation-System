@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Traffic Signal System</title><link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='2' width='14' height='28' rx='3' fill='%23222'/%3E%3Ccircle cx='16' cy='9' r='3.5' fill='%23e5383b'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%23ffb000'/%3E%3Ccircle cx='16' cy='23' r='3.5' fill='%232fbf71'/%3E%3C/svg%3E">
+</head><body>
+<div class="hz"></div>
+<header>
+  <div class="board">Smart Traffic Signal System<small>Four-way junction control room</small></div>
+  <span class="sp"></span>
+  <span class="chip"><i class="dot" id="dot"></i><span id="status">connecting...</span></span>
+  <span class="chip" id="ctrlChip">-</span>
+  <span class="chip" id="clock">00:00</span>
+  <button class="btn" id="loginBtn">Operator login</button>
+</header>
+<nav id="tabs">
+  <button data-p="control" class="on"><b>01 Control Room</b><small>Simulation</small></button>
+  <button data-p="ada"><b>02 Algorithms</b><small>Analysis &amp; Design of Algorithms</small></button>
+  <button data-p="stats"><b>03 Statistics</b><small>Statistics</small></button>
+  <button data-p="mcu"><b>04 Controller Board</b><small>Microprocessor &amp; Microcontroller</small></button>
+  <button data-p="cg"><b>05 Graphics Lab</b><small>Computer Graphics</small></button>
+  <button data-p="j2ee"><b>06 Web Server</b><small>Java 2 Enterprise Edition</small></button>
+</nav>
+<div class="hz" style="height:5px"></div>
+<main>
+<!-- ========== 01 CONTROL ROOM ========== -->
+<section class="page on" id="p-control">
+ <div class="grid main">
+  <div class="card"><h2>Live junction</h2><canvas id="junction" width="600" height="600"></canvas>
+   <div class="note" style="margin-top:6px">Drawn pixel-by-pixel by our own Computer Graphics code (Bresenham, midpoint circle, scan-line fill, matrices). Vehicles keep left (India).</div></div>
+  <div class="grid" style="align-content:start">
+   <div class="card"><h2>Signal now</h2>
+    <div class="row" style="gap:18px;flex-wrap:nowrap"><div class="light"><i class="r" id="lr"></i><i class="y" id="ly"></i><i class="g" id="lg"></i></div>
+     <div><div class="timer" id="timer">-</div><div id="phase" class="hl" style="font-weight:700;letter-spacing:.1em"></div><div class="note" id="who"></div></div></div>
+    <div class="expl" id="explain" style="margin-top:10px"></div></div>
+   <div class="card"><h2>Results so far</h2><div class="kpis">
+     <div class="kpi"><b id="kArr">0</b><span>Arrived</span></div><div class="kpi"><b id="kProc">0</b><span>Passed</span></div>
+     <div class="kpi"><b id="kWait">0</b><span>Avg wait s</span></div><div class="kpi"><b id="kSafe">0</b><span>Safety faults</span></div></div></div>
+   <div class="card"><h2>Controls</h2>
+    <div class="row"><button class="btn go" data-a="start">&#9654; Start</button><button class="btn" data-a="pause">&#10074;&#10074; Pause</button><button class="btn" data-a="reset">&#8634; Reset</button>
+      <span class="note">Speed</span><input type="range" id="speed" min="0.5" max="10" step="0.5" value="1"><b id="speedV">1x</b></div>
+    <div class="row"><span class="note">Signal type</span><button class="btn" id="cAdaptive">Adaptive (smart)</button><button class="btn" id="cFixed">Fixed time (traditional)</button></div>
+    <div class="row"><label class="f">Traffic scenario<select id="scen"></select></label>
+     <label class="f">Add traffic to<select id="addDir"><option value="ALL">All roads</option><option value="N">North</option><option value="E">East</option><option value="S">South</option><option value="W">West</option></select></label>
+     <label class="f">Vehicles<input type="number" id="addN" value="6" min="1" max="40" style="width:70px"></label><button class="btn" id="addBtn" style="align-self:flex-end">+ Add traffic</button></div>
+    <div class="row"><span class="note">Operator: next green</span><button class="btn" data-n="N">North</button><button class="btn" data-n="E">East</button><button class="btn" data-n="S">South</button><button class="btn" data-n="W">West</button></div>
+    <details><summary>Signal timings (seconds)</summary><div class="row">
+      <label class="f">Min green<input type="number" id="s_minGreen" style="width:70px"></label><label class="f">Max green<input type="number" id="s_maxGreen" style="width:70px"></label>
+      <label class="f">Yellow<input type="number" id="s_yellow" style="width:70px"></label><label class="f">All-red<input type="number" id="s_allRed" style="width:70px"></label>
+      <label class="f">Fixed green<input type="number" id="s_fixedGreen" style="width:70px"></label><label class="f">Max wait<input type="number" id="s_maxWait" style="width:70px"></label>
+      <button class="btn go" id="setBtn" style="align-self:flex-end">Apply</button></div></details></div>
+   <div class="card"><h2>Signal log</h2><div class="log" id="log"></div></div>
+  </div></div>
+ <div class="card det" id="det" style="margin-top:16px"><h2>Traffic detection system</h2>
+  <div class="note" style="margin-bottom:8px">Choose how the adaptive signal learns about traffic, then press <b>Start Detection</b>. With detection stopped, the signal uses the junction's own sensors (the original behaviour).</div>
+  <div class="det-opts" id="detOpts">
+   <button class="btn" data-m="camera"><b>Camera Detection</b><small>Webcam + AI vehicle counting</small></button>
+   <button class="btn" data-m="gps"><b>GPS Detection</b><small>Anonymous device speeds</small></button>
+   <button class="btn" data-m="hybrid"><b>Hybrid Detection</b><small>Camera + GPS combined</small></button>
+  </div>
+  <div class="row"><span class="chip"><i class="dot" id="detDot"></i><span id="detStatus">Detection OFF - signals use the junction's own sensors</span></span>
+   <button class="btn go" id="detStart">&#9654; Start Detection</button><button class="btn red" id="detStop">&#9632; Stop Detection</button></div>
+
+  <div class="det-panel" id="camPanel" hidden><h3>Camera detection</h3>
+   <div class="row"><label class="f">Camera source<select id="camSrc"><option value="">Built-in webcam (default)</option></select></label>
+    <label class="f">What does the camera see?<select id="camLayout"><option value="single">One road (choose below)</option><option value="quad">Whole junction from above (4 zones)</option></select></label>
+    <label class="f" id="camRoadBox">Road in view<select id="camRoad"><option value="N">North</option><option value="E">East</option><option value="S">South</option><option value="W">West</option></select></label>
+    <button class="btn" id="camStart" style="align-self:flex-end">Start Camera</button><button class="btn" id="camStop" style="align-self:flex-end" disabled>Stop Camera</button></div>
+   <div class="det-cols"><div>
+    <div class="cam-wrap" id="camWrap"><video id="camVideo" autoplay playsinline muted></video><canvas id="camShot"></canvas><canvas id="camOver"></canvas><div class="cd" id="camCd"></div><div class="cam-idle" id="camIdle">Camera is off. Press <b>Start Camera</b>.</div></div>
+    <div class="row"><button class="btn go" id="camCapture" disabled>Capture Traffic (5 s countdown)</button><button class="btn red" id="camCancel" disabled>Cancel countdown</button><button class="btn" id="camAgain" disabled>Capture another</button>
+     <label class="note"><input type="checkbox" id="camAuto"> repeat every <input type="number" id="camAutoSec" value="30" min="10" max="300" style="width:62px"> s</label></div>
+    <div class="row"><button class="btn" id="camFile">Analyse an image file instead</button><input type="file" id="camFileIn" accept="image/*" hidden><button class="btn" id="camToGps" hidden>Use GPS detection instead</button></div>
+    <div class="expl" id="camMsg">Press Start Camera. The browser will ask for permission.</div><div class="note" id="camModel" style="margin-top:4px"></div>
+   </div><div><div id="camRes" class="note">No picture captured yet. Detected vehicles and counts will appear here.</div></div></div></div>
+
+  <div class="det-panel" id="gpsPanel" hidden><h3>GPS detection <span class="badge" id="gpsBadge"></span></h3>
+   <div class="row"><label class="f">GPS data source<select id="gpsSrc"><option value="sim">Simulation (demo)</option><option value="real">Real devices (phones / this laptop)</option></select></label>
+    <label class="f">Devices that report (% of vehicles)<input type="number" id="gpsPart" value="25" min="2" max="100" style="width:90px"></label></div>
+   <div id="gpsSimBox"><div class="note">Simulation mode invents anonymous speed reports for each road. It is <b>not real traffic</b>: pick a traffic level per road to demonstrate.</div>
+    <div class="row"><label class="f">North<select data-l="0"><option value="0">Low</option><option value="1" selected>Moderate</option><option value="2">Heavy</option></select></label><label class="f">East<select data-l="1"><option value="0">Low</option><option value="1" selected>Moderate</option><option value="2">Heavy</option></select></label>
+     <label class="f">South<select data-l="2"><option value="0">Low</option><option value="1" selected>Moderate</option><option value="2">Heavy</option></select></label><label class="f">West<select data-l="3"><option value="0">Low</option><option value="1" selected>Moderate</option><option value="2">Heavy</option></select></label></div></div>
+   <div id="gpsRealBox"><div class="note">A single laptop cannot see all four roads. Every participating phone opens <b id="probeUrl"></b> and shares only its <u>speed</u> and which road it is on; coordinates are never stored or shown.</div>
+    <div class="row"><button class="btn go" id="gpsEnable">Enable GPS Detection (this device)</button><button class="btn" id="gpsCenter">Set junction centre = my position</button>
+     <label class="f">Junction radius (m)<input type="number" id="gpsRadius" value="200" min="30" max="1000" style="width:90px"></label><button class="btn" id="gpsClear">Forget real devices</button></div>
+    <div class="expl" id="gpsMsg">GPS is off. Press <b>Enable GPS Detection</b> to allow location access.</div></div>
+   <div class="gps-grid" id="gpsCards"></div></div>
+
+  <div class="det-panel" id="hybBox" hidden><h3>Hybrid weighting</h3><div class="row"><span class="note">GPS</span><input type="range" id="wCam" min="0" max="100" step="5" value="60"><span class="note">Camera</span><b id="wTxt">Camera 60% / GPS 40%</b></div>
+   <div class="note">Both sources estimate the SAME vehicles, so they are averaged with these weights (never added together). If one source is missing the other is used alone.</div></div>
+
+  <h3>Estimated traffic on the four roads</h3>
+  <table><thead><tr><th>Road</th><th class="n">Camera</th><th class="n">GPS</th><th class="n">Used by signal</th><th>Source</th><th>Traffic</th><th class="n">Junction sensor</th></tr></thead><tbody id="detRows"><tr><td colspan="7" class="note">Loading...</td></tr></tbody></table>
+  <div class="note">A dash means "no data" (never counted as zero). "Junction sensor" is the simulated road's own queue, shown only for comparison.</div>
+  <h3>Signal decision</h3>
+  <div class="kpis" style="grid-template-columns:repeat(4,1fr)"><div class="kpi"><b id="dAct">-</b><span>Active road</span></div><div class="kpi"><b id="dPh">-</b><span>Phase</span></div><div class="kpi"><b id="dRem">-</b><span>Remaining s</span></div><div class="kpi"><b id="dPlan">-</b><span>Recommended green s</span></div></div>
+  <div class="expl" id="dWhy" style="margin-top:8px"></div>
+  <details><summary>Detection events</summary><div class="log" id="detEvents"></div></details>
+ </div>
+</section>
+<!-- ========== 02 ADA ========== -->
+<section class="page" id="p-ada">
+ <div class="grid g2">
+  <div class="card"><h2>Problem</h2><p>Four roads share one junction. Only one road may go at a time. <b>Which road should get the next green, and for how long?</b> A fixed timer wastes time on empty roads. We solve it with a <b class="hl">greedy algorithm</b> that uses <b class="hl">merge sort</b> to rank the roads.</p>
+   <h3>Priority score (what each road is judged on)</h3><div class="formula">score = 100 x ( 0.6 x queue/12 + 0.4 x waiting/90 )<br>score x 0.2 if nobody is waiting</div>
+   <h3>Greedy choice</h3><p class="note">Sort roads by score (merge sort), take the best one. Locally-best choice at each step; the waiting-time term (aging) guarantees no road starves. A road waiting more than 90 s is forced next.</p>
+   <h3>Green time</h3><div class="formula">green = min + 2 x (queue - 2), kept between min (8 s) and max (45 s)</div></div>
+  <div class="card"><h2>Live decision (updates every second)</h2><table><thead><tr><th>Road</th><th class="n">Queue</th><th class="n">Waited s</th><th class="n">Score</th><th>Rank after merge sort</th></tr></thead><tbody id="adaRows"></tbody></table>
+   <div class="expl" id="adaExplain" style="margin-top:10px"></div><div class="note" id="adaCmp" style="margin-top:6px"></div></div>
+  <div class="card"><h2>Merge sort (divide and conquer)</h2><pre>mergeSort(a, lo, hi):
+  if lo >= hi: return
+  mid = (lo + hi) / 2
+  mergeSort(a, lo, mid)          // divide
+  mergeSort(a, mid+1, hi)
+  merge(a, lo, mid, hi)          // combine in O(n)
+
+Recurrence:  T(n) = 2 T(n/2) + n
+Master theorem (a=2, b=2, f(n)=n):  T(n) = O(n log n)</pre></div>
+  <div class="card"><h2>Complexity of the parts of this project</h2><table><thead><tr><th>Part</th><th>Time</th><th>Why</th></tr></thead><tbody>
+   <tr><td>Merge sort of roads</td><td class="n">O(n log n)</td><td>n = 4 roads (tiny, but scales to many junctions)</td></tr>
+   <tr><td>Greedy pick</td><td class="n">O(1)</td><td>first item after sort</td></tr>
+   <tr><td>Starvation check</td><td class="n">O(n)</td><td>one pass over roads</td></tr>
+   <tr><td>One simulation step</td><td class="n">O(V)</td><td>each vehicle updated once (V vehicles)</td></tr>
+   <tr><td>Space</td><td class="n">O(V)</td><td>vehicle lists</td></tr></tbody></table>
+   <p class="note">Merge sort needs extra O(n) space; bubble sort O(1) but O(n&sup2;) time.</p></div>
+  <div class="card" style="grid-column:1/-1"><h2>Experiment: comparisons counted by our Java code</h2><canvas id="benchChart" width="900" height="300"></canvas>
+   <div class="note" id="benchNote"></div></div>
+ </div>
+</section>
+<!-- ========== 03 STATISTICS ========== -->
+<section class="page" id="p-stats">
+ <div class="grid g2">
+  <div class="card"><h2>1. Waiting-time sample (live)</h2><div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+    <div class="kpi"><b id="stN">0</b><span>n (vehicles)</span></div><div class="kpi"><b id="stMean">0</b><span>Mean (s)</span></div><div class="kpi"><b id="stMed">0</b><span>Median (s)</span></div>
+    <div class="kpi"><b id="stVar">0</b><span>Variance</span></div><div class="kpi"><b id="stSd">0</b><span>Std dev (s)</span></div><div class="kpi"><b id="stCi">0</b><span>95% CI &plusmn;</span></div></div>
+   <div class="formula">mean = &Sigma;x / n &nbsp; s&sup2; = &Sigma;(x - mean)&sup2; / (n-1) &nbsp; CI = mean &plusmn; t x s / &radic;n</div>
+   <canvas id="histChart" width="560" height="220"></canvas><div class="note">Histogram: waiting time in 5-second classes (last class = 60 s or more).</div></div>
+  <div class="card" style="grid-column:1/-1"><h2>2. Quartile &amp; percentile analysis</h2>
+   <p class="note">Analyse actual vehicle waiting-time observations using quartiles and percentiles to understand how waiting times are distributed.</p>
+   <div class="row"><label class="f">Road<select id="qRoad"><option value="0">North</option><option value="1">East</option><option value="2">South</option><option value="3">West</option><option value="all">All roads</option></select></label><span class="note" id="qCount"></span></div>
+   <div class="expl" id="qMsg" style="display:none"></div>
+   <div class="grid g2" id="qBody"><div><table><thead><tr><th>Measure</th><th class="n">Value (s)</th></tr></thead><tbody id="qRows"></tbody></table>
+     <div class="formula">position = (n-1) x p/100 (linear interpolation between neighbouring sorted values)<br>Q1 = P25, Q2 = Median = P50, Q3 = P75 &nbsp; IQR = Q3 - Q1</div></div>
+    <div><canvas id="boxChart" width="520" height="200"></canvas><div class="note">Box plot: box = Q1 to Q3, line = median, whiskers = minimum and maximum.</div></div></div></div>
+  <div class="card" style="grid-column:1/-1"><h2>3. Traffic volume &amp; waiting-time correlation</h2>
+   <p class="note">Study the relationship between traffic volume (X) and average vehicle waiting time (Y) using Karl Pearson's correlation and linear regression. Each observation is one road in one 30-second interval: X = vehicles that crossed the stop line, Y = their average waiting time. Intervals in which no vehicle crossed are skipped (no average exists).</p>
+   <div class="row"><label class="f">Road<select id="cRoad"><option value="0">North</option><option value="1">East</option><option value="2">South</option><option value="3">West</option><option value="all">All roads</option></select></label><span class="note" id="cCount"></span></div>
+   <div class="expl" id="cMsg" style="display:none"></div>
+   <div class="grid g2" id="cBody"><div><table><tbody id="cRows"></tbody></table>
+     <div class="formula">r = &Sigma;(x-x&#772;)(y-y&#772;) / &radic;[&Sigma;(x-x&#772;)&sup2; &Sigma;(y-y&#772;)&sup2;] &nbsp; b = &Sigma;(x-x&#772;)(y-y&#772;) / &Sigma;(x-x&#772;)&sup2; &nbsp; a = y&#772; - b x&#772;</div>
+     <div class="formula" id="cEq"></div><div class="expl" id="cConc"></div></div>
+    <div><canvas id="scatChart" width="520" height="300"></canvas><div class="note">Scatter plot of paired observations with the least-squares regression line.</div></div></div></div>
+ </div>
+</section>
+<!-- ========== 04 MCU ========== -->
+<section class="page" id="p-mcu">
+ <div class="grid g2">
+  <div class="card"><h2>Virtual controller board (live from the simulation)</h2><canvas id="board" width="560" height="360"></canvas>
+   <div class="row"><b>P1</b><code id="p1bin" class="hl"></code><span class="note" id="p1hex"></span><b style="margin-left:14px">P2</b><code id="p2bin" class="hl"></code><span class="note" id="p2hex"></span></div>
+   <div class="note">The simulation plays the role of the road; the board shows the output pins a real microcontroller would drive. IR sensors (inputs) are ON when a vehicle waits at that stop line.</div></div>
+  <div class="card"><h2>How the hardware works</h2><table><thead><tr><th>Road</th><th>Red</th><th>Yellow</th><th>Green</th><th>IR in</th></tr></thead><tbody>
+   <tr><td>North</td><td>D2 / P1.0</td><td>D3 / P1.1</td><td>D4 / P1.2</td><td>A0</td></tr><tr><td>East</td><td>D5 / P1.3</td><td>D6 / P1.4</td><td>D7 / P1.5</td><td>A1</td></tr>
+   <tr><td>South</td><td>D8 / P2.0</td><td>D9 / P2.1</td><td>D10 / P2.2</td><td>A2</td></tr><tr><td>West</td><td>D11 / P2.3</td><td>D12 / P2.4</td><td>D13 / P2.5</td><td>A3</td></tr></tbody></table>
+   <p class="note">Arduino Uno uses ATmega328P pins. For 8085, external 8255 PPI is used to interface traffic signal LEDs. Output bit order: bit0 = RED, bit1 = YELLOW, bit2 = GREEN.</p>
+<h3>8085 interfacing using 8255 PPI</h3><div class="formula">machine cycle = 12 / 12 MHz = 1 us<br>50 ms = 50 000 cycles &rarr; load 65536 - 50000 = 15536 = 3CB0H<br>TH0 = 3CH, TL0 = B0H (Timer0, mode 1, 16-bit)<br>1 s = 20 x 50 ms</div>
+   <h3>Safe state table (12 states)</h3><div class="note">N green &rarr; N yellow &rarr; all red &rarr; E green &rarr; ... The same 3-step pattern repeats for each road. Two roads are never green together.</div></div>
+  <div class="card"><div class="tabs2"><button class="btn on" id="tabIno">Arduino code (C/C++)</button><button class="btn" id="tabAsm">8085 assembly</button></div><pre id="code">loading...</pre></div>
+ </div>
+</section>
+<!-- ========== 05 COMPUTER GRAPHICS ========== -->
+<section class="page" id="p-cg">
+ <div class="note" style="margin-bottom:10px">The junction in tab 01 uses exactly these algorithms (file <b>cg.js</b>). Move the sliders to see the working.</div>
+ <div class="grid g2">
+  <div class="card"><h2>Bresenham line algorithm</h2><canvas id="cgLine" width="420" height="420"></canvas>
+   <div class="row"><label class="f">x1 <b id="bx1v"></b><input type="range" id="bx1" min="0" max="29" value="3"></label><label class="f">y1 <b id="by1v"></b><input type="range" id="by1" min="0" max="29" value="4"></label>
+   <label class="f">x2 <b id="bx2v"></b><input type="range" id="bx2" min="0" max="29" value="26"></label><label class="f">y2 <b id="by2v"></b><input type="range" id="by2" min="0" max="29" value="15"></label></div>
+   <div class="formula" id="brFormula"></div><pre id="brTable" style="max-height:150px"></pre><div class="note">Used for: lane edge lines and dashed centre lines.</div></div>
+  <div class="card"><h2>Midpoint circle algorithm</h2><canvas id="cgCircle" width="420" height="420"></canvas>
+   <div class="row"><label class="f">radius <b id="crv"></b><input type="range" id="cr" min="2" max="14" value="9"></label></div>
+   <div class="formula" id="ciFormula"></div><pre id="ciTable" style="max-height:150px"></pre><div class="note">Used for: the red, yellow and green lamps of every signal.</div></div>
+  <div class="card"><h2>2D transformation (matrices)</h2><canvas id="cgTr" width="420" height="320"></canvas>
+   <div class="row"><label class="f">tx <b id="ttxv"></b><input type="range" id="ttx" min="-8" max="8" value="3"></label><label class="f">ty <b id="ttyv"></b><input type="range" id="tty" min="-6" max="6" value="1"></label>
+   <label class="f">angle &deg; <b id="tav"></b><input type="range" id="ta" min="0" max="360" value="30"></label><label class="f">scale <b id="tsv"></b><input type="range" id="ts" min="5" max="25" value="10"></label></div>
+   <pre id="trMat" style="max-height:120px"></pre><div class="note">M = T x R x S (scale first, then rotate, then translate). Used for: every vehicle (heading + position).</div></div>
+  <div class="card"><h2>Cohen-Sutherland line clipping</h2><canvas id="cgClip" width="420" height="320"></canvas>
+   <div class="row"><label class="f">x1<input type="range" id="kx1" min="0" max="40" value="3"></label><label class="f">y1<input type="range" id="ky1" min="0" max="30" value="25"></label>
+   <label class="f">x2<input type="range" id="kx2" min="0" max="40" value="37"></label><label class="f">y2<input type="range" id="ky2" min="0" max="30" value="4"></label></div>
+   <pre id="clInfo" style="max-height:90px"></pre><div class="note">Outcode bits: TOP BOTTOM RIGHT LEFT. Used for: keeping drawing inside the camera/viewport window.</div></div>
+  <div class="card" style="grid-column:1/-1"><h2>Where each algorithm is used in the junction picture</h2><table><tbody>
+   <tr><td>Scan-line polygon fill</td><td>roads, pavements, zebra crossing, every vehicle body, windows, brake lights</td></tr>
+   <tr><td>Bresenham line</td><td>road edges and dashed centre lines</td></tr><tr><td>Midpoint circle (filled)</td><td>signal lamps and their glow</td></tr>
+   <tr><td>Matrices (translate, rotate, scale)</td><td>placing and turning each car, bus, truck, bike and signal head</td></tr></tbody></table></div>
+ </div>
+</section>
+<!-- ========== 06 J2EE ========== -->
+<section class="page" id="p-j2ee">
+ <div class="card"><h2>Architecture (MVC on Apache Tomcat)</h2><div class="arch">
+   <div class="box"><b>Browser</b>HTML + JavaScript<br>(View on client)</div><span class="arrow">&rarr;</span>
+   <div class="box"><b>LogFilter</b>Filter: counts every request</div><span class="arrow">&rarr;</span>
+   <div class="box"><b>ApiServlet</b>Controller<br>doGet / doPost &rarr; JSON</div><span class="arrow">&rarr;</span>
+   <div class="box"><b>Simulation, Controller,<br>MergeSort, StatsUtil</b>Model (plain Java classes)</div><span class="arrow">&rarr;</span>
+   <div class="box"><b>Dao (JDBC)</b>H2 database<br>table RUNS</div></div>
+  <div class="arch" style="margin-top:10px"><div class="box"><b>ReportServlet</b>forward() &rarr;</div><span class="arrow">&rarr;</span><div class="box"><b>report.jsp</b>View: scriptlet + EL + JavaBean</div>
+   <div class="box"><b>AppListener</b>ServletContextListener starts the simulation thread; HttpSessionListener counts sessions</div></div></div>
+ <div class="grid g2" style="margin-top:16px">
+  <div class="card"><h2>Live evidence from the running server</h2><table><tbody id="jRows"></tbody></table>
+   <hr class="lane"><div class="row"><button class="btn go" id="saveBtn">Save run to database (JDBC INSERT)</button><a class="btn" href="/report" target="_blank">Open report.jsp</a><button class="btn" id="logoutBtn">Logout (invalidate session)</button></div>
+   <div class="note">Operator login: <b>operator</b> / <b>traffic123</b> (header button logs in). Session = HttpSession; "next green" needs a logged-in session (else HTTP 403).</div></div>
+  <div class="card"><h2>Recent requests seen by the Filter</h2><div class="log" id="jRecent"></div></div>
+  <div class="card" style="grid-column:1/-1"><h2>J2EE concepts used (for viva)</h2><table><thead><tr><th>Concept</th><th>Where in project</th></tr></thead><tbody>
+   <tr><td>Servlet life cycle (init, service, destroy)</td><td>ApiServlet.init(), doGet(), doPost()</td></tr>
+   <tr><td>HttpServletRequest / Response</td><td>parameters, JSON response, status codes 403 / 500</td></tr>
+   <tr><td>HttpSession</td><td>operator login, session id, active sessions</td></tr>
+   <tr><td>ServletContext (shared data)</td><td>"engine", "dao", request counter</td></tr>
+   <tr><td>Filter</td><td>LogFilter</td></tr><tr><td>Listeners</td><td>AppListener (context + session)</td></tr>
+   <tr><td>RequestDispatcher.forward + JSP + EL + JavaBean</td><td>ReportServlet &rarr; report.jsp, ReportBean</td></tr>
+   <tr><td>JDBC (Connection, PreparedStatement, ResultSet)</td><td>Dao.java with H2 database</td></tr>
+   <tr><td>MVC pattern</td><td>Servlet = Controller, classes = Model, JSP = View</td></tr></tbody></table></div>
+ </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+<script src="/cg.js"></script><script src="/app.js"></script><script src="/labs.js"></script><script src="/detect.js"></script>
+</body></html>
