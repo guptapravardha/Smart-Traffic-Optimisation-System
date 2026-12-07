@@ -1,0 +1,4 @@
+out/
+tomcat-work/
+.git/
+*.bat

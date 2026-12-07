@@ -31,12 +31,15 @@ public class Main {
     }
 
     public static void main(String[] args) throws Exception {
-        int port = args.length > 0 ? Integer.parseInt(args[0]) : 8080;
+        // Port order: command-line argument (run.bat / run.sh) > PORT environment variable (Render) > 8080
+        String envPort = System.getenv("PORT");
+        boolean cloud = envPort != null && !envPort.isBlank();
+        int port = args.length > 0 ? Integer.parseInt(args[0]) : (cloud ? Integer.parseInt(envPort.trim()) : 8080);
         Tomcat tomcat = new Tomcat();
         tomcat.setBaseDir(new File("tomcat-work").getAbsolutePath());
         tomcat.setPort(port);
-        tomcat.getConnector();
-        enableHttps(tomcat, args.length > 1 ? Integer.parseInt(args[1]) : 8443);   // optional HTTPS so phones can share GPS (browsers require HTTPS off-localhost)
+        tomcat.getConnector().setProperty("address", "0.0.0.0");   // listen on all interfaces (required on Render)
+        if (!cloud) enableHttps(tomcat, args.length > 1 ? Integer.parseInt(args[1]) : 8443);   // on Render the platform provides HTTPS itself   // optional HTTPS so phones can share GPS (browsers require HTTPS off-localhost)
         Context ctx = tomcat.addWebapp("", new File("webapp").getAbsolutePath());
         ctx.addApplicationListener(AppListener.class.getName());          // ServletContextListener + HttpSessionListener
 
